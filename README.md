@@ -7,14 +7,15 @@ Hardware: [ESP32VWMITM](https://github.com/jamiejones85/ESP32VWMITM) (Jamie Jone
 
 | Bus | Controller | Pins | Role |
 |---|---|---|---|
-| Van side | ESP32 TWAI (RX GPIO16, TX GPIO17) | CN1 2 / 5 | receives 0x288 (Motor_2) |
+| Van side (two-bus sketch) | ESP32 TWAI (RX GPIO16, TX GPIO17) | CN1 2 / 5 | receives 0x288 (Motor_2) |
 | Rack side | MCP2515, **16 MHz crystal** (CS 5, INT 27, SCK 18, MISO 19, MOSI 23) | CN1 3 / 6 | sends 0x0FD (ESP_21) |
 
 ## Files
 
 | File | Status |
 |---|---|
-| `CanMITM-VW2MQB-speed.ino` | **Current.** The van build: ESP32 receives 0x288, MCP2515 (16 MHz) transmits 0x0FD. |
+| `CanMITM-VW2MQB-speed.ino` | **Current, two-bus.** ESP32 receives 0x288 on 2/5; MCP2515 (16 MHz) transmits 0x0FD on 3/6. The rack is isolated from the van CAN. |
+| `CanMITM-VW2MQB-speed-singlebus/` | **Current, single-bus** (Jamie Jones' version). Identical except the ESP32 receive is commented out: the MCP2515 both receives 0x288 (hardware filter, 0x288 only) and transmits 0x0FD on 3/6. The rack must share the van's CAN; 2/5 is unused. Its header comment still describes the two-bus layout. |
 | `tools/vag_0fd_translate.c` | **Reference.** PC tool from the forum post: translates a SavvyCAN CSV of 0x288 into 0x0FD and verifies 0x0FD CRCs in a log. `make -C tools test` checks it against a real MK7 Golf frame. |
 | `Claude minimla ESP32 test` | Bench test: 0x123 heartbeat on the ESP32 bus only. Still valid. |
 | `archive/` | Superseded. All of them set the MCP2515 crystal to 8 MHz; see [archive/README.md](archive/README.md). |
@@ -34,3 +35,5 @@ Hardware: [ESP32VWMITM](https://github.com/jamiejones85/ESP32VWMITM) (Jamie Jone
 Speed source: 0x288 byte 3 × 1.28 km/h.
 
 Failsafe: if 0x288 stops or the ESP32 loses power, 0x0FD stops and the rack drops to its fixed assist level.
+
+Which sketch is in the van decides the wiring: the two-bus sketch needs the van on 2/5 and the rack on 3/6; the single-bus sketch needs both on 3/6.
