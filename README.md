@@ -47,9 +47,9 @@ Which sketch is in the van decides the wiring: the two-bus sketch needs the van 
 3. Bus 0 = CN1 2/5 (ESP32, listen-only), bus 1 = CN1 3/6 (MCP2515). The translator's own 0x0FD shows on bus 1 as it is sent.
 
 Frames typed into SavvyCAN are discarded; nothing from WiFi reaches either bus. Logging runs in its own task on core 0 and
-drops frames (counted in the serial stats) rather than ever delaying the translation. With single-bus wiring the MCP2515 now
-accepts every ID instead of filtering to 0x288 alone, so on a very busy bus it can occasionally miss a 0x288; the next one
-follows within one cycle.
+drops frames (counted in the serial stats) rather than ever delaying the translation. The MCP2515 receives every ID for
+logging, but its RXB0 hardware buffer is reserved for 0x288 and everything else goes to RXB1, so logging load on a busy bus
+can't push out a 0x288 (single-bus wiring).
 
 `make -C tools test` also runs `test_fw`, which checks the firmware's 0x0FD builder (all 256 speeds × 16 counters against
 the old float maths and the CRC) and the GVRET encoder/parser against SavvyCAN's connect sequence.
