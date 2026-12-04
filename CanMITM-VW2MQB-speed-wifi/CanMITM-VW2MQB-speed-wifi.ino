@@ -15,6 +15,9 @@
  * Bus 0 = 2/5, bus 1 = 3/6. Our own 0x0FD is logged on bus 1 as it is sent. Frames typed into SavvyCAN
  * are discarded: nothing from WiFi ever reaches either bus.
  *
+ * OTA: arduino-cli upload -p 192.168.4.1 --protocol network --upload-field password=<WIFI_PASS> ...
+ * Parked only: the loop (and so 0x0FD) stops for the ~15 s transfer, and the rack drops to failsafe assist.
+ *
  * Libraries: ACAN_ESP32, ACAN2515 (Pierre Molinaro). Board: ESP32 Dev Module.
  */
 
@@ -24,13 +27,14 @@
 
 #include <ACAN2515.h>
 #include <ACAN_ESP32.h>
+#include <ArduinoOTA.h>
 
 #include "vag_0fd.h"
 #include "wifi_log.h"
 
 // ===== Identity: printed at boot and stored in the binary, so a flash dump says what is on the board =====
-static const uint16_t FW_BUILD = 2;
-static const char FW_ID[] = "FWID:PQ35-0FD-wifi build 2 " __DATE__ " " __TIME__;
+static const uint16_t FW_BUILD = 3;
+static const char FW_ID[] = "FWID:PQ35-0FD-wifi build 3 " __DATE__ " " __TIME__;
 
 // ===== WiFi (WPA2 needs >= 8 characters) =====
 static const char WIFI_SSID[] = "Jethro-CAN";
@@ -122,11 +126,17 @@ void setup() {
     if (!s1.exactBitRate()) Serial.println("WARNING: MCP2515 bit rate not exact - check MCP_QUARTZ_HZ");
 
     wifilog::begin(WIFI_SSID, WIFI_PASS, BUSES, 2, FW_BUILD);
+    ArduinoOTA.setHostname("jethro-can");
+    ArduinoOTA.setPassword(WIFI_PASS);
+    ArduinoOTA.onStart([] { Serial.println("OTA start - translation paused"); });
+    ArduinoOTA.onError([](ota_error_t e) { Serial.printf("OTA error %u\n", e); });
+    ArduinoOTA.begin();
 
     enableLoopWDT();  // a hung loop reboots the board in ~5 s; the rack sits on failsafe assist meanwhile
 }
 
 void loop() {
+    ArduinoOTA.handle();
     CANMessage m;
     while (ACAN_ESP32::can.receive(m)) {
         logFrame(m, BUS_TWAI);

@@ -56,3 +56,16 @@ node 0x12); 0x1B00003B (iBooster NM frame, gone with the iBooster unplugged).
 
 `make -C tools test` also runs `test_fw`, which checks the firmware's 0x0FD builder (all 256 speeds × 16 counters against
 the old float maths and the CRC) and the GVRET encoder/parser against SavvyCAN's connect sequence.
+
+## OTA update (wifi sketch, build 3+)
+
+Parked, ignition on, laptop on the board's WiFi:
+
+```bash
+arduino-cli compile --fqbn esp32:esp32:esp32 CanMITM-VW2MQB-speed-wifi
+arduino-cli upload -p 192.168.4.1 --protocol network --fqbn esp32:esp32:esp32 \
+    --upload-field password=<WIFI_PASS> CanMITM-VW2MQB-speed-wifi
+```
+
+Password = `WIFI_PASS`. Translation stops for the ~15 s transfer and the reboot (rack on failsafe assist), so never
+while driving. If the new firmware can't bring WiFi up, OTA is gone until the next USB flash; keep `backup.bin`.
