@@ -14,8 +14,10 @@ Hardware: [ESP32VWMITM](https://github.com/jamiejones85/ESP32VWMITM) (Jamie Jone
 
 | File | Status |
 |---|---|
-| `CanMITM-VW2MQB-speed.ino` | **Current, two-bus.** ESP32 receives 0x288 on 2/5; MCP2515 (16 MHz) transmits 0x0FD on 3/6. The rack is isolated from the van CAN. |
-| `CanMITM-VW2MQB-speed-singlebus/` | **Current, single-bus** (Jamie Jones' version). Identical except the ESP32 receive is commented out: the MCP2515 both receives 0x288 (hardware filter, 0x288 only) and transmits 0x0FD on 3/6. The rack must share the van's CAN; 2/5 is unused. Its header comment still describes the two-bus layout. |
+| `CanMITM-VW2MQB-speed-wifi/` | **Recommended.** Replaces both sketches below: works with either wiring (locks onto whichever bus delivers 0x288 first), van side is listen-only, and both buses plus the sent 0x0FD stream to SavvyCAN over WiFi (GVRET). Loop watchdog, auto-restart on init failure, `FWID:` identity string in the binary. Set `WIFI_PASS` before flashing. |
+| `CanMITM-VW2MQB-speed.ino` | Superseded by the wifi sketch. **Two-bus.** ESP32 receives 0x288 on 2/5; MCP2515 (16 MHz) transmits 0x0FD on 3/6. The rack is isolated from the van CAN. |
+| `CanMITM-VW2MQB-speed-singlebus/` | Superseded by the wifi sketch. **Single-bus** (Jamie Jones' version). Identical except the ESP32 receive is commented out: the MCP2515 both receives 0x288 (hardware filter, 0x288 only) and transmits 0x0FD on 3/6. The rack must share the van's CAN; 2/5 is unused. Its header comment still describes the two-bus layout. |
+| `tools/identify_firmware.sh` | Backs up a board's flash with esptool and says which sketch is on it. Read-only. |
 | `tools/vag_0fd_translate.c` | **Reference.** PC tool from the forum post: translates a SavvyCAN CSV of 0x288 into 0x0FD and verifies 0x0FD CRCs in a log. `make -C tools test` checks it against a real MK7 Golf frame. |
 | `Claude minimla ESP32 test` | Bench test: 0x123 heartbeat on the ESP32 bus only. Still valid. |
 | `archive/` | Superseded. All of them set the MCP2515 crystal to 8 MHz; see [archive/README.md](archive/README.md). |
@@ -37,3 +39,17 @@ Speed source: 0x288 byte 3 × 1.28 km/h.
 Failsafe: if 0x288 stops or the ESP32 loses power, 0x0FD stops and the rack drops to its fixed assist level.
 
 Which sketch is in the van decides the wiring: the two-bus sketch needs the van on 2/5 and the rack on 3/6; the single-bus sketch needs both on 3/6.
+
+## WiFi logging (wifi sketch)
+
+1. Join the board's access point (`Jethro-CAN`, password `WIFI_PASS` in the sketch).
+2. SavvyCAN → Connection → Add device connection → **Network connection (GVRET)** → `192.168.4.1`.
+3. Bus 0 = CN1 2/5 (ESP32, listen-only), bus 1 = CN1 3/6 (MCP2515). The translator's own 0x0FD shows on bus 1 as it is sent.
+
+Frames typed into SavvyCAN are discarded; nothing from WiFi reaches either bus. Logging runs in its own task on core 0 and
+drops frames (counted in the serial stats) rather than ever delaying the translation. The MCP2515 receives every ID for
+logging, but its RXB0 hardware buffer is reserved for 0x288 and everything else goes to RXB1, so logging load on a busy bus
+can't push out a 0x288 (single-bus wiring).
+
+`make -C tools test` also runs `test_fw`, which checks the firmware's 0x0FD builder (all 256 speeds × 16 counters against
+the old float maths and the CRC) and the GVRET encoder/parser against SavvyCAN's connect sequence.
