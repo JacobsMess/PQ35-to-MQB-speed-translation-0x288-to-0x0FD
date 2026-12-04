@@ -115,18 +115,10 @@ void setup() {
     ACAN2515Settings s1(MCP_QUARTZ_HZ, BITRATE);
     s1.mRequestedMode = ACAN2515Settings::NormalMode;
     s1.mReceiveBufferSize = 64;
-    // RXB0 is reserved for 0x288 (filters 0-1, full mask); every other ID lands in RXB1 (mask 0 = accept all).
-    // So logging traffic can only overflow RXB1, never push out a 0x288. Rollover (library default) lets a
-    // 0x288 spill into RXB1 if RXB0 is still occupied.
-    const ACAN2515AcceptanceFilter filters[] = {
-        {standard2515Filter(ID_MOTOR2, 0, 0), nullptr},
-        {standard2515Filter(ID_MOTOR2, 0, 0), nullptr},
-        {standard2515Filter(0, 0, 0), nullptr},  // RXB1: any standard ID
-        {extended2515Filter(0), nullptr},        // RXB1: any extended ID
-    };
-    if (const uint16_t e = can1.begin(s1, [] { can1.isr(); }, standard2515Mask(0x7FF, 0, 0),
-                                      standard2515Mask(0, 0, 0), filters, 4))
-        fatal("MCP2515", e);
+    // Accept all IDs into both hardware buffers (RXB0 rolls over into RXB1). The rack sends 0x086/0x09F/0x11D
+    // back to back (<0.3 ms apart), so it needs both buffers; reserving RXB0 for 0x288 dropped ~3-7 % of rack
+    // frames from the bus 1 log on the two-bus wiring (logged 2026-12-04).
+    if (const uint16_t e = can1.begin(s1, [] { can1.isr(); })) fatal("MCP2515", e);
     if (!s1.exactBitRate()) Serial.println("WARNING: MCP2515 bit rate not exact - check MCP_QUARTZ_HZ");
 
     wifilog::begin(WIFI_SSID, WIFI_PASS, BUSES, 2, FW_BUILD);

@@ -47,9 +47,12 @@ Which sketch is in the van decides the wiring: the two-bus sketch needs the van 
 3. Bus 0 = CN1 2/5 (ESP32, listen-only), bus 1 = CN1 3/6 (MCP2515). The translator's own 0x0FD shows on bus 1 as it is sent.
 
 Frames typed into SavvyCAN are discarded; nothing from WiFi reaches either bus. Logging runs in its own task on core 0 and
-drops frames (counted in the serial stats) rather than ever delaying the translation. The MCP2515 receives every ID for
-logging, but its RXB0 hardware buffer is reserved for 0x288 and everything else goes to RXB1, so logging load on a busy bus
-can't push out a 0x288 (single-bus wiring).
+drops frames (counted in the serial stats) rather than ever delaying the translation. The MCP2515 accepts every ID into both
+hardware buffers: the rack sends its frames back to back and needs both. (With single-bus wiring a very busy bus could
+occasionally cost one 0x288; the next follows within 20 ms. The van is two-bus, where 0x288 arrives on the ESP32 side.)
+
+Bus 1 IDs seen on the T5 (2026-12-04): 0x0FD (this board); 0x086, 0x09F, 0x11D, 0x32A, 0x1B000012, 0x17F00012 (rack,
+node 0x12); 0x1B00003B (iBooster NM frame, gone with the iBooster unplugged).
 
 `make -C tools test` also runs `test_fw`, which checks the firmware's 0x0FD builder (all 256 speeds × 16 counters against
 the old float maths and the CRC) and the GVRET encoder/parser against SavvyCAN's connect sequence.
