@@ -22,3 +22,11 @@ transceiver was not at fault; the crystal setting was.
 
 **If you want the heartbeats back:** take `ChatGPT tweaks`, set `QUARTZ_FREQUENCY` to `16UL * 1000UL * 1000UL`, and check
 that 0x123 is unused on both buses.
+
+## Flash dump, 2026-12-04
+
+A full flash read of the board in the van (`tools/identify_firmware.sh`) matched
+`Can filter 0x288 to 0x0FD - Filtered Can - no MCP2515 traffic`, but **built with a 16 MHz crystal setting**
+(literal 16000000 passed to `ACAN2515Settings`), not the 8 MHz in the file. Two-bus: ESP32 TWAI receives 0x288 on
+2/5, MCP2515 sends 0x0FD on 3/6, and both buses get a 0x123 heartbeat every 100 ms (A1/A2 on the van side, B1/B2 on
+the rack side). Arduino-ESP32 2.0.x (ESP-IDF 4.4.7).

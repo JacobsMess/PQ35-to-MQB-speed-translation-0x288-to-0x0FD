@@ -35,6 +35,9 @@ elif has "ESP32 CAN Translator: 0x288 -> 0x0FD"; then
     echo "   Tell them apart on the serial monitor (115200) with the van running:"
     echo "     '[Stats] RX: 0 | TX: <rising> | Waiting for messages...'  = two-bus (it never counts RX)"
     echo "     RX and TX both rising, Ratio ~100%                         = single-bus"
+elif grep -qF "$(printf '\xa3\xa9\x66\x13\x85\x1f\x0d\x37')" "$app" && ! has "Translator"; then
+    echo "-> A 0x0FD translator with no serial text: one of archive/ (0x123 A1/A2 + B1/B2 heartbeats)."
+    echo "   Found on the van board 2026-12-04: 'Can filter 0x288 to 0x0FD' rebuilt at 16 MHz (two-bus)."
 elif has "ESP32 CAN Heartbeat Test"; then
     echo "-> 'Claude minimla ESP32 test' (0x123 heartbeat bench test)"
 else
